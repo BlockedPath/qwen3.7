@@ -20,6 +20,7 @@ import { damageSystem } from './ecs/systems/damageSystem.js';
 import { pickupSystem } from './ecs/systems/pickupSystem.js';
 import { showGameOver } from './ui/leaderboard.js';
 import { drawHUD, drawPerkSelection } from './ui/hud.js';
+import { showMainMenu } from './ui/menu.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -55,6 +56,7 @@ export class Game {
     this._gameOverShown = false;
     this._dashCooldown = 0;
     this._dashInvuln = 0;
+    this._menuShown = false;
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -68,11 +70,13 @@ export class Game {
 
   start() {
     this.state = 'playing';
+    this._menuShown = false;
     this.score = 0;
     this.wave = 0;
     this.kills = 0;
     this._gameOverShown = false;
-    document.getElementById('ui-layer').innerHTML = '';
+    const uiLayer = document.getElementById('ui-layer');
+    if (uiLayer) uiLayer.innerHTML = '';
     this.world = new World();
     this._setupArena();
     this._spawnPlayer();
@@ -464,6 +468,17 @@ export class Game {
   }
 
   render() {
+    if (this.state === 'menu' && !this._menuShown) {
+      this._menuShown = true;
+      showMainMenu(this);
+    }
+
+    if (this.state === 'menu') {
+      this.ctx.fillStyle = '#111';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
+
     this.draw();
     if (this.state === 'playing') {
       drawHUD(this.ctx, this);
