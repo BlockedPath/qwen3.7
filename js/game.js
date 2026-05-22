@@ -9,6 +9,7 @@ import {
 import { playerSprite, zombieSprite } from './render/sprite.js';
 import { getEnemyType } from './content/enemies.js';
 import { getRandomPerkChoices, applyPerk } from './content/perks.js';
+import { getWeapon } from './content/weapons.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
 import { physicsSystem } from './ecs/systems/physicsSystem.js';
@@ -43,11 +44,15 @@ export class Game {
     this.waveSpawnTimer = 0;
     this.waveTransitionTimer = 0;
     this.waveSubState = 'transition';
+    this.weaponSlots = ['pistol'];
+    this.activeSlot = 0;
     this.level = 1;
     this.xp = 0;
     this.perkTiers = {};
     this.perkChoices = [];
     this._gameOverShown = false;
+    this._dashCooldown = 0;
+    this._dashInvuln = 0;
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -85,6 +90,10 @@ export class Game {
     this.xp = 0;
     this.perkTiers = {};
     this.perkChoices = [];
+    this.weaponSlots = ['pistol'];
+    this.activeSlot = 0;
+    this._dashCooldown = 0;
+    this._dashInvuln = 0;
   }
 
   _startNextWave() {
@@ -230,6 +239,58 @@ export class Game {
     this.state = 'playing';
   }
 
+  _updatePlayerWeapon() {
+    const weapon = this.world.getComponent(this.playerId, 'Weapon');
+    if (!weapon) return;
+    weapon.weaponId = this.weaponSlots[this.activeSlot];
+    const def = getWeapon(weapon.weaponId);
+    weapon.maxMagazine = def.magSize;
+    weapon.magazine = def.magSize;
+    weapon.reloading = false;
+    weapon.cooldown = 0;
+  }
+
+  _manualReload() {
+    const weapon = this.world.getComponent(this.playerId, 'Weapon');
+    if (!weapon || weapon.weaponId === 'pistol') return;
+    if (weapon.reloading) return;
+    const def = getWeapon(weapon.weaponId);
+    weapon.reloading = true;
+    weapon.reloadTimer = def.reloadTime;
+  }
+
+  _tryDash() {
+    if (this.state !== 'playing') return;
+    if (this.playerId < 0) return;
+    const perks = this.world.getComponent(this.playerId, 'PerkModifier');
+    if (!perks || !perks.dashUnlocked) return;
+    if (this._dashCooldown > 0) return;
+
+    const input = this.world.getComponent(this.playerId, 'InputReceiver');
+    const vel = this.world.getComponent(this.playerId, 'Velocity');
+    const rot = this.world.getComponent(this.playerId, 'Rotation');
+    if (!vel) return;
+
+    let dx = input ? input.moveX : 0;
+    let dy = input ? input.moveY : 0;
+    if (dx === 0 && dy === 0 && rot) {
+      dx = Math.cos(rot.angle);
+      dy = Math.sin(rot.angle);
+    }
+    if (dx === 0 && dy === 0) return;
+
+    const len = Math.sqrt(dx * dx + dy * dy);
+    dx /= len;
+    dy /= len;
+
+    vel.vx = dx * 600;
+    vel.vy = dy * 600;
+    this._dashCooldown = perks.dashCooldown || 3;
+
+    const health = this.world.getComponent(this.playerId, 'Health');
+    if (health) health.invulnTimer = 0.2;
+  }
+
   _spawnPlayer() {
     const id = this.world.createEntity();
     this.playerId = id;
@@ -258,6 +319,26 @@ export class Game {
     }
 
     if (this.state === 'playing') {
+      if (this.input.justPressed('Digit1')) {
+        this.activeSlot = 0;
+        this._updatePlayerWeapon();
+      }
+      if (this.input.justPressed('Digit2') && this.weaponSlots.length >= 2) {
+        this.activeSlot = 1;
+        this._updatePlayerWeapon();
+      }
+      if (this.input.justPressed('Digit3') && this.weaponSlots.length >= 3) {
+        this.activeSlot = 2;
+        this._updatePlayerWeapon();
+      }
+      if (this.input.justPressed('KeyR')) {
+        this._manualReload();
+      }
+      if (this.input.justPressed('ShiftLeft') || this.input.justPressed('ShiftRight')) {
+        this._tryDash();
+      }
+
+      this._dashCooldown = Math.max(0, this._dashCooldown - dt);
       this._updateWaves(dt);
       this.world.update(dt);
       this.particles.update(dt);
@@ -276,6 +357,11 @@ export class Game {
         if (perks && health && perks.regenPerSec > 0 && health.hp > 0) {
           health.hp = Math.min(health.maxHp, health.hp + perks.regenPerSec * dt);
         }
+      }
+
+      if (this.playerId >= 0) {
+        const health = this.world.getComponent(this.playerId, 'Health');
+        if (health) health.invulnTimer = Math.max(0, health.invulnTimer - dt);
       }
     }
 

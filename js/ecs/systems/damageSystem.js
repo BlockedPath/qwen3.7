@@ -1,6 +1,6 @@
 import { circleCircle } from '../../physics/engine.js';
 import {
-  Position, Pickup, Health, Projectile, Collider, Velocity, ScoreValue, CryoEffect
+  Position, Pickup, Health, Projectile, Collider, Velocity, ScoreValue, CryoEffect, WeaponDrop
 } from '../components.js';
 import { emitBlood, emitExplosion } from '../../render/particles.js';
 import { getEnemyType } from '../../content/enemies.js';
@@ -31,6 +31,7 @@ export function damageSystem(game) {
 
         const health = world.getComponent(tEid, 'Health');
         if (health && health.hp > 0) {
+          if (health.invulnTimer > 0) continue;
           let dmg = proj.damage;
           const perks = game.playerId >= 0
             ? world.getComponent(game.playerId, 'PerkModifier')
@@ -158,7 +159,7 @@ function spawnDrop(world, x, y, drop) {
     world.addComponent(eid, 'Pickup', new Pickup('health', drop.value || 25));
   } else if (drop.type === 'weapon') {
     world.addComponent(eid, 'Pickup', new Pickup('weapon', 1));
-    world.addComponent(eid, 'WeaponDrop', { weaponId: drop.weaponId });
+    world.addComponent(eid, 'WeaponDrop', new WeaponDrop(drop.weaponId));
   } else if (drop.type === 'ammo') {
     world.addComponent(eid, 'Pickup', new Pickup('ammo', 1));
   }

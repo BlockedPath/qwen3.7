@@ -74,7 +74,7 @@ function applyMeleeAttack(world, enemyEid, game) {
   const ai = world.getComponent(enemyEid, 'AI');
   const playerHealth = world.getComponent(game.playerId, 'Health');
   const perks = world.getComponent(game.playerId, 'PerkModifier');
-  if (!playerHealth) return;
+  if (!playerHealth || playerHealth.invulnTimer > 0) return;
 
   const dmg = Math.max(1, ai.attackDamage - (perks ? perks.armor : 0));
   playerHealth.hp -= dmg;
@@ -111,7 +111,7 @@ function handleExploderDeath(world, eid, pos, def, game) {
   if (game.playerId < 0) return;
   const playerHealth = world.getComponent(game.playerId, 'Health');
   const perks = world.getComponent(game.playerId, 'PerkModifier');
-  if (!playerHealth) return;
+  if (!playerHealth || playerHealth.invulnTimer > 0) return;
 
   const dmg = Math.max(1, def.explosionDamage - (perks ? perks.armor : 0));
   playerHealth.hp -= dmg;
