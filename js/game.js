@@ -4,13 +4,15 @@ import { Camera } from './render/camera.js';
 import { ParticleEmitter } from './render/particles.js';
 import {
   Position, Velocity, Rotation, Sprite, Health,
-  Collider, InputReceiver, Weapon, PerkModifier
+  Collider, InputReceiver, Weapon, PerkModifier, ScoreValue
 } from './ecs/components.js';
 import { playerSprite } from './render/sprite.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
 import { physicsSystem } from './ecs/systems/physicsSystem.js';
 import { weaponSystem } from './ecs/systems/weaponSystem.js';
+import { aiSystem, spawnZombieTest } from './ecs/systems/aiSystem.js';
+import { damageSystem } from './ecs/systems/damageSystem.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -31,6 +33,7 @@ export class Game {
     this.wave = 0;
     this.kills = 0;
     this.playerId = -1;
+    this.waveZombiesRemaining = 0;
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -54,6 +57,14 @@ export class Game {
     this.world.addSystem('movement', movementSystem());
     this.world.addSystem('physics', physicsSystem());
     this.world.addSystem('weapon', weaponSystem(this));
+    this.world.addSystem('ai', aiSystem(this));
+    this.world.addSystem('damage', damageSystem(this));
+    this._spawnShambler();
+  }
+
+  _spawnShambler() {
+    const id = spawnZombieTest(this.world, ARENA_WIDTH / 2 + 150, ARENA_HEIGHT / 2);
+    this.world.addComponent(id, 'ScoreValue', new ScoreValue(1));
   }
 
   _setupArena() {
