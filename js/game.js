@@ -16,6 +16,7 @@ import { weaponSystem } from './ecs/systems/weaponSystem.js';
 import { aiSystem } from './ecs/systems/aiSystem.js';
 import { damageSystem } from './ecs/systems/damageSystem.js';
 import { pickupSystem } from './ecs/systems/pickupSystem.js';
+import { showGameOver } from './ui/leaderboard.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -46,6 +47,7 @@ export class Game {
     this.xp = 0;
     this.perkTiers = {};
     this.perkChoices = [];
+    this._gameOverShown = false;
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -62,6 +64,8 @@ export class Game {
     this.score = 0;
     this.wave = 0;
     this.kills = 0;
+    this._gameOverShown = false;
+    document.getElementById('ui-layer').innerHTML = '';
     this.world = new World();
     this._setupArena();
     this._spawnPlayer();
@@ -279,6 +283,11 @@ export class Game {
       if (this.input.justPressed('Digit1')) this._selectPerk(0);
       if (this.input.justPressed('Digit2')) this._selectPerk(1);
       if (this.input.justPressed('Digit3')) this._selectPerk(2);
+    }
+
+    if (this.state === 'gameover' && !this._gameOverShown) {
+      this._gameOverShown = true;
+      showGameOver(this);
     }
 
     this.input.update();
