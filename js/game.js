@@ -3,16 +3,18 @@ import { Input } from './utils/input.js';
 import { Camera } from './render/camera.js';
 import { ParticleEmitter } from './render/particles.js';
 import {
-  Position, Velocity, Rotation, Sprite, Health,
+  Position, Velocity, Rotation, Sprite, Health, AI,
   Collider, InputReceiver, Weapon, PerkModifier, ScoreValue
 } from './ecs/components.js';
-import { playerSprite } from './render/sprite.js';
+import { playerSprite, zombieSprite } from './render/sprite.js';
+import { getEnemyType } from './content/enemies.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
 import { physicsSystem } from './ecs/systems/physicsSystem.js';
 import { weaponSystem } from './ecs/systems/weaponSystem.js';
-import { aiSystem, spawnZombieTest } from './ecs/systems/aiSystem.js';
+import { aiSystem } from './ecs/systems/aiSystem.js';
 import { damageSystem } from './ecs/systems/damageSystem.js';
+import { pickupSystem } from './ecs/systems/pickupSystem.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -34,6 +36,11 @@ export class Game {
     this.kills = 0;
     this.playerId = -1;
     this.waveZombiesRemaining = 0;
+    this.waveSpawned = 0;
+    this.waveTotal = 0;
+    this.waveSpawnTimer = 0;
+    this.waveTransitionTimer = 0;
+    this.waveSubState = 'transition';
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -59,12 +66,102 @@ export class Game {
     this.world.addSystem('weapon', weaponSystem(this));
     this.world.addSystem('ai', aiSystem(this));
     this.world.addSystem('damage', damageSystem(this));
-    this._spawnShambler();
+    this.world.addSystem('pickup', pickupSystem(this));
+    this.waveSubState = 'transition';
+    this.waveTransitionTimer = 2;
+    this.waveZombiesRemaining = 0;
+    this.waveSpawned = 0;
+    this.waveTotal = 0;
   }
 
-  _spawnShambler() {
-    const id = spawnZombieTest(this.world, ARENA_WIDTH / 2 + 150, ARENA_HEIGHT / 2);
-    this.world.addComponent(id, 'ScoreValue', new ScoreValue(1));
+  _startNextWave() {
+    this.wave++;
+    this.waveSubState = 'active';
+    this.waveTotal = 5 + this.wave * 3;
+    this.waveZombiesRemaining = this.waveTotal;
+    this.waveSpawned = 0;
+    this.waveSpawnTimer = 0;
+  }
+
+  _updateWaves(dt) {
+    if (this.waveSubState === 'transition') {
+      this.waveTransitionTimer -= dt;
+      if (this.waveTransitionTimer <= 0) {
+        this._startNextWave();
+      }
+      return;
+    }
+
+    if (this.waveSpawned < this.waveTotal) {
+      this.waveSpawnTimer -= dt;
+      if (this.waveSpawnTimer <= 0) {
+        this._spawnWaveEnemy();
+        this.waveSpawned++;
+        const rate = Math.max(0.2, 1.5 - this.wave * 0.05);
+        this.waveSpawnTimer = rate;
+      }
+    }
+
+    if (this.waveSpawned >= this.waveTotal && this.waveZombiesRemaining <= 0) {
+      this.waveSubState = 'transition';
+      this.waveTransitionTimer = 3;
+    }
+  }
+
+  _spawnWaveEnemy() {
+    const type = this._pickEnemyType();
+    this._spawnEnemy(type);
+  }
+
+  _pickEnemyType() {
+    const types = ['shambler'];
+    if (this.wave >= 3) types.push('runner');
+    if (this.wave >= 4) types.push('spitter');
+    if (this.wave >= 5) types.push('brute');
+    if (this.wave >= 7) types.push('exploder');
+
+    const weights = { shambler: 10, runner: 5, spitter: 3, brute: 2, exploder: 2 };
+    const pool = [];
+    for (const t of types) {
+      for (let i = 0; i < weights[t]; i++) pool.push(t);
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  _spawnEnemy(type) {
+    const def = getEnemyType(type);
+    const hpScale = 1 + Math.min(1, this.wave * 0.05);
+    const spdScale = 1 + Math.min(0.3, this.wave * 0.015);
+    const hp = Math.round(def.hp * hpScale);
+
+    const edge = Math.floor(Math.random() * 4);
+    let x; let y = 0;
+    const margin = 40;
+    const rng = (min, max) => min + Math.random() * (max - min);
+    if (edge === 0) { x = rng(margin, ARENA_WIDTH - margin); y = margin; }
+    else if (edge === 1) { x = rng(margin, ARENA_WIDTH - margin); y = ARENA_HEIGHT - margin; }
+    else if (edge === 2) { x = margin; y = rng(margin, ARENA_HEIGHT - margin); }
+    else { x = ARENA_WIDTH - margin; y = rng(margin, ARENA_HEIGHT - margin); }
+
+    const id = this.world.createEntity();
+    this.world.addComponent(id, 'Position', new Position(x, y));
+    this.world.addComponent(id, 'Velocity', new Velocity());
+    this.world.addComponent(id, 'Rotation', new Rotation());
+    this.world.addComponent(id, 'Health', new Health(hp));
+    const spr = new Sprite(() => zombieSprite(type), 16, 16);
+    spr.width = def.radius * 2.4;
+    spr.height = def.radius * 2.4;
+    this.world.addComponent(id, 'Sprite', spr);
+
+    const col = new Collider(def.radius, false);
+    col.knockbackFactor = def.knockbackResist;
+    this.world.addComponent(id, 'Collider', col);
+    const ai = new AI(type, def.speed * spdScale);
+    ai.attackDamage = def.damage;
+    ai.attackRange = def.attackRange;
+    ai.attackCooldown = def.attackCooldown;
+    this.world.addComponent(id, 'AI', ai);
+    this.world.addComponent(id, 'ScoreValue', new ScoreValue(def.score));
   }
 
   _setupArena() {
@@ -114,6 +211,7 @@ export class Game {
     }
 
     if (this.state === 'playing') {
+      this._updateWaves(dt);
       this.world.update(dt);
       this.particles.update(dt);
 
