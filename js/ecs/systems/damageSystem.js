@@ -3,6 +3,7 @@ import {
   Position, Pickup, Health, Projectile, Collider, Velocity, ScoreValue, CryoEffect, WeaponDrop
 } from '../components.js';
 import { emitBlood, emitExplosion } from '../../render/particles.js';
+import { playHitSound, playExplosionSound } from '../../audio/audio.js';
 import { getEnemyType } from '../../content/enemies.js';
 import { rollEnemyDrop, rollBossDrop } from '../../content/loot.js';
 import { normalize } from '../../utils/math.js';
@@ -41,6 +42,7 @@ export function damageSystem(game) {
           }
           health.hp -= dmg;
           emitBlood(game.particles, tPos.x, tPos.y, hit.nx, hit.ny);
+          playHitSound();
 
           const vel = world.getComponent(tEid, 'Velocity');
           if (vel && proj.knockback) {
@@ -59,6 +61,7 @@ export function damageSystem(game) {
 
           if (proj.explosionRadius > 0) {
             emitExplosion(game.particles, bPos.x, bPos.y);
+            playExplosionSound();
             applyExplosionDamage(world, bPos, proj.explosionRadius, 20, bEid);
             game.camera.shake(8, 0.3);
           }

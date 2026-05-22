@@ -127,6 +127,7 @@ function handleExploderDeath(world, eid, pos, def, game) {
   game.kills++;
   game.score += 1;
   game.waveZombiesRemaining = Math.max(0, (game.waveZombiesRemaining || 1) - 1);
+  game.camera.shake(10, 0.3);
 }
 
 function handleBossAI(world, eid, pos, ai, playerPos, dt, game) {

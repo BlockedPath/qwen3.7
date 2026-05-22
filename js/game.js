@@ -21,6 +21,7 @@ import { pickupSystem } from './ecs/systems/pickupSystem.js';
 import { showGameOver } from './ui/leaderboard.js';
 import { drawHUD, drawPerkSelection } from './ui/hud.js';
 import { showMainMenu } from './ui/menu.js';
+import { playLevelUpSound } from './audio/audio.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -57,6 +58,8 @@ export class Game {
     this._dashCooldown = 0;
     this._dashInvuln = 0;
     this._menuShown = false;
+    this._damageFlash = 0;
+    this._prevHp = 100;
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -100,6 +103,8 @@ export class Game {
     this.activeSlot = 0;
     this._dashCooldown = 0;
     this._dashInvuln = 0;
+    this._damageFlash = 0;
+    this._prevHp = 100;
   }
 
   _startNextWave() {
@@ -254,6 +259,7 @@ export class Game {
 
   _generatePerkChoices() {
     this.perkChoices = getRandomPerkChoices(this.perkTiers);
+    playLevelUpSound();
     if (this.perkChoices.length === 0 && this.playerId >= 0) {
       const health = this.world.getComponent(this.playerId, 'Health');
       if (health) health.hp = Math.min(health.maxHp, health.hp + 25);
@@ -410,6 +416,17 @@ export class Game {
         const health = this.world.getComponent(this.playerId, 'Health');
         if (health) health.invulnTimer = Math.max(0, health.invulnTimer - dt);
       }
+
+      if (this.playerId >= 0) {
+        const health = this.world.getComponent(this.playerId, 'Health');
+        if (health) {
+          if (health.hp < (this._prevHp || health.maxHp)) {
+            const drop = (this._prevHp || health.maxHp) - health.hp;
+            this._damageFlash = Math.min(1, drop / 20);
+          }
+          this._prevHp = health.hp;
+        }
+      }
     }
 
     if (this.state === 'perkSelection') {
@@ -486,6 +503,11 @@ export class Game {
     if (this.state === 'perkSelection') {
       drawHUD(this.ctx, this);
       drawPerkSelection(this.ctx, this);
+    }
+    if (this._damageFlash > 0) {
+      this.ctx.fillStyle = `rgba(255, 0, 0, ${this._damageFlash * 0.3})`;
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      this._damageFlash = Math.max(0, this._damageFlash - 0.05);
     }
     if (this.state === 'paused') {
       this.ctx.fillStyle = 'rgba(0,0,0,0.5)';
