@@ -21,6 +21,7 @@
     console.groupEnd = () => { origGroupEnd(); };
 
     await import('./js/utils/math.test.js');
+    await import('./js/utils/input.test.js');
     const { summarize } = await import('./js/utils/test.js');
     const ok = summarize();
     append(ok ? '\nALL TESTS PASSED' : '\nSOME TESTS FAILED');
