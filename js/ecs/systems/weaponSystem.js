@@ -4,6 +4,7 @@ import {
 } from '../components.js';
 import { bulletSprite, rocketSprite } from '../../render/sprite.js';
 import { emitMuzzleFlash } from '../../render/particles.js';
+import { playFireSound } from '../../audio/audio.js';
 import { randomRange } from '../../utils/math.js';
 
 export function weaponSystem(game) {
@@ -72,6 +73,7 @@ export function weaponSystem(game) {
         const dxLast = Math.cos(angle);
         const dyLast = Math.sin(angle);
         emitMuzzleFlash(game.particles, pos.x + dxLast * 18, pos.y + dyLast * 18, dxLast, dyLast);
+        playFireSound(wep.weaponId);
 
         if (wep.magazine === 0 && wep.maxMagazine !== Infinity) {
           wep.reloading = true;

@@ -73,16 +73,35 @@ export class Game {
 
   start() {
     this.state = 'playing';
-    this._menuShown = false;
     this.score = 0;
     this.wave = 0;
     this.kills = 0;
+    this.playerId = -1;
+    this.level = 1;
+    this.xp = 0;
+    this.perkTiers = {};
+    this.perkChoices = [];
+    this.weaponSlots = ['pistol'];
+    this.activeSlot = 0;
+    this.waveZombiesRemaining = 0;
+    this.waveSpawned = 0;
+    this.waveTotal = 0;
+    this.waveSpawnTimer = 0;
+    this.waveTransitionTimer = 2;
+    this.waveSubState = 'transition';
     this._gameOverShown = false;
+    this._dashCooldown = 0;
+    this._dashInvuln = 0;
+    this._damageFlash = 0;
+    this._prevHp = 100;
+
     const uiLayer = document.getElementById('ui-layer');
     if (uiLayer) uiLayer.innerHTML = '';
+
     this.world = new World();
     this._setupArena();
     this._spawnPlayer();
+
     this.world.addSystem('input', inputSystem(this));
     this.world.addSystem('movement', movementSystem());
     this.world.addSystem('physics', physicsSystem());
@@ -90,21 +109,6 @@ export class Game {
     this.world.addSystem('ai', aiSystem(this));
     this.world.addSystem('damage', damageSystem(this));
     this.world.addSystem('pickup', pickupSystem(this));
-    this.waveSubState = 'transition';
-    this.waveTransitionTimer = 2;
-    this.waveZombiesRemaining = 0;
-    this.waveSpawned = 0;
-    this.waveTotal = 0;
-    this.level = 1;
-    this.xp = 0;
-    this.perkTiers = {};
-    this.perkChoices = [];
-    this.weaponSlots = ['pistol'];
-    this.activeSlot = 0;
-    this._dashCooldown = 0;
-    this._dashInvuln = 0;
-    this._damageFlash = 0;
-    this._prevHp = 100;
   }
 
   _startNextWave() {

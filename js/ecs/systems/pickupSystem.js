@@ -1,4 +1,5 @@
-import { Position, Pickup, Health, PerkModifier, Weapon } from '../components.js';
+import { Position, Pickup, Health, PerkModifier, Weapon, WeaponDrop } from '../components.js';
+import { playPickupSound } from '../../audio/audio.js';
 import { distance } from '../../utils/math.js';
 
 export function pickupSystem(game) {
@@ -45,6 +46,7 @@ export function pickupSystem(game) {
 }
 
 function applyPickup(world, eid, pickup, game) {
+  playPickupSound();
   if (pickup.type === 'xp') {
     game.xp = (game.xp || 0) + pickup.value;
     checkLevelUp(game);
@@ -52,6 +54,18 @@ function applyPickup(world, eid, pickup, game) {
     const health = world.getComponent(game.playerId, 'Health');
     if (health) {
       health.hp = Math.min(health.maxHp, health.hp + 25);
+    }
+  } else if (pickup.type === 'weapon') {
+    const drop = world.getComponent(eid, 'WeaponDrop');
+    if (!drop) return;
+    const weaponId = drop.weaponId;
+    if (!game.weaponSlots.includes(weaponId)) {
+      if (game.weaponSlots.length < 3) {
+        game.weaponSlots.push(weaponId);
+      } else {
+        game.weaponSlots[game.activeSlot === 0 ? 1 : 0] = weaponId;
+      }
+      game._updatePlayerWeapon();
     }
   }
 }
