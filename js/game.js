@@ -2,7 +2,13 @@ import { World } from './ecs/world.js';
 import { Input } from './utils/input.js';
 import { Camera } from './render/camera.js';
 import { ParticleEmitter } from './render/particles.js';
-import { Position, Collider } from './ecs/components.js';
+import {
+  Position, Velocity, Rotation, Sprite, Health,
+  Collider, InputReceiver, Weapon, PerkModifier
+} from './ecs/components.js';
+import { playerSprite } from './render/sprite.js';
+import { inputSystem } from './ecs/systems/inputSystem.js';
+import { movementSystem } from './ecs/systems/movementSystem.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -41,6 +47,9 @@ export class Game {
     this.kills = 0;
     this.world = new World();
     this._setupArena();
+    this._spawnPlayer();
+    this.world.addSystem('input', inputSystem(this));
+    this.world.addSystem('movement', movementSystem());
   }
 
   _setupArena() {
@@ -60,6 +69,27 @@ export class Game {
     this.world.addComponent(e, 'Position', new Position(x + w / 2, y + h / 2));
     this.world.addComponent(e, 'Collider', col);
     this.world.addComponent(e, 'Wall', { x, y, w, h });
+  }
+
+  _spawnPlayer() {
+    const id = this.world.createEntity();
+    this.playerId = id;
+    this.world.addComponent(id, 'Position', new Position(ARENA_WIDTH / 2, ARENA_HEIGHT / 2));
+    this.world.addComponent(id, 'Velocity', new Velocity());
+    this.world.addComponent(id, 'Rotation', new Rotation());
+    this.world.addComponent(id, 'Health', new Health(100));
+
+    const sprite = new Sprite(() => playerSprite(), 16, 16);
+    sprite.width = 24;
+    sprite.height = 24;
+    this.world.addComponent(id, 'Sprite', sprite);
+
+    const col = new Collider(10, false);
+    col.knockbackFactor = 0.5;
+    this.world.addComponent(id, 'Collider', col);
+    this.world.addComponent(id, 'InputReceiver', new InputReceiver());
+    this.world.addComponent(id, 'Weapon', new Weapon('pistol'));
+    this.world.addComponent(id, 'PerkModifier', new PerkModifier());
   }
 
   update(dt) {
