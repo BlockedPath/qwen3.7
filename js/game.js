@@ -9,6 +9,8 @@ import {
 import { playerSprite } from './render/sprite.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
+import { physicsSystem } from './ecs/systems/physicsSystem.js';
+import { weaponSystem } from './ecs/systems/weaponSystem.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -50,6 +52,8 @@ export class Game {
     this._spawnPlayer();
     this.world.addSystem('input', inputSystem(this));
     this.world.addSystem('movement', movementSystem());
+    this.world.addSystem('physics', physicsSystem());
+    this.world.addSystem('weapon', weaponSystem(this));
   }
 
   _setupArena() {
