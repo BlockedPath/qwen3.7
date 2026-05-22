@@ -1,9 +1,11 @@
 import { getEnemyType } from '../../content/enemies.js';
+import { getBossDef } from '../../content/bosses.js';
 import {
   Position, Velocity, Health, AI, Collider, Projectile, Rotation, Sprite, ScoreValue, CryoEffect
 } from '../components.js';
-import { normalize } from '../../utils/math.js';
+import { normalize, clamp } from '../../utils/math.js';
 import { zombieSprite } from '../../render/sprite.js';
+import { ARENA_WIDTH, ARENA_HEIGHT } from '../../game.js';
 
 export function aiSystem(game) {
   return function (world, dt) {
@@ -35,6 +37,11 @@ export function aiSystem(game) {
       }
 
       ai.attackTimer = Math.max(0, ai.attackTimer - dt);
+
+      if (ai.type === 'boss') {
+        handleBossAI(world, eid, pos, ai, playerPos, dt, game);
+        continue;
+      }
 
       const def = getEnemyType(ai.type);
 
@@ -120,6 +127,84 @@ function handleExploderDeath(world, eid, pos, def, game) {
   game.kills++;
   game.score += 1;
   game.waveZombiesRemaining = Math.max(0, (game.waveZombiesRemaining || 1) - 1);
+}
+
+function handleBossAI(world, eid, pos, ai, playerPos, dt, game) {
+  const bs = world.getComponent(eid, 'BossState');
+  if (!bs) return;
+
+  const bDef = getBossDef(bs.bossId);
+  bs.phaseTimer -= dt;
+
+  const dx = playerPos.x - pos.x;
+  const dy = playerPos.y - pos.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+
+  if (bs.phaseTimer <= 0) {
+    const phases = bDef.phases;
+    const currentIdx = phases.indexOf(bs.phase);
+    const nextIdx = (currentIdx + 1) % phases.length;
+    bs.phase = phases[nextIdx];
+    bs.phaseTimer = bDef.phaseTimers[bs.phase];
+  }
+
+  if (bs.phase === 'chase' || bs.phase === 'poison') {
+    const vel = world.getComponent(eid, 'Velocity');
+    if (vel && dist > ai.attackRange) {
+      const dir = normalize(dx, dy);
+      vel.vx = dir.x * ai.speed;
+      vel.vy = dir.y * ai.speed;
+    }
+    if (bs.phase === 'poison' && dist <= bDef.attackRange) {
+      const playerHealth = world.getComponent(game.playerId, 'Health');
+      const perks = world.getComponent(game.playerId, 'PerkModifier');
+      if (playerHealth && playerHealth.invulnTimer <= 0) {
+        const dmg = Math.max(0.5, 8 * dt - (perks ? perks.armor * dt : 0));
+        playerHealth.hp -= dmg;
+      }
+    }
+  }
+
+  if (bs.phase === 'slam' && bs.phaseTimer > bDef.phaseTimers.slam - 0.3) {
+    game.camera.shake(12, 0.5);
+    if (dist <= 100) {
+      const playerHealth = world.getComponent(game.playerId, 'Health');
+      const perks = world.getComponent(game.playerId, 'PerkModifier');
+      if (playerHealth && playerHealth.invulnTimer <= 0) {
+        playerHealth.hp -= Math.max(1, 30 - (perks ? perks.armor : 0));
+        playerHealth.invulnTimer = 0.5;
+      }
+    }
+  }
+
+  if (bs.phase === 'summon' || bs.phase === 'spawn') {
+    bs.spawnTimer -= dt;
+    if (bs.spawnTimer <= 0) {
+      bs.spawnTimer = bs.phase === 'summon' ? 5 : 8;
+      for (let i = 0; i < 2; i++) {
+        game._spawnEnemy(bs.phase === 'summon' ? 'runner' : 'shambler');
+      }
+    }
+  }
+
+  if (bs.phase === 'teleport' && bs.phaseTimer > bDef.phaseTimers.teleport - 0.1) {
+    const angle = Math.random() * Math.PI * 2;
+    const d = 120 + Math.random() * 100;
+    pos.x = clamp(playerPos.x + Math.cos(angle) * d, 60, ARENA_WIDTH - 60);
+    pos.y = clamp(playerPos.y + Math.sin(angle) * d, 60, ARENA_HEIGHT - 60);
+  }
+
+  if (bs.phase === 'volley') {
+    ai.attackTimer -= dt;
+    if (ai.attackTimer <= 0) {
+      ai.attackTimer = 0.8;
+      for (let i = -1; i <= 1; i++) {
+        const a = Math.atan2(dy, dx) + i * 0.3;
+        const pdir = { x: Math.cos(a), y: Math.sin(a) };
+        spawnEnemyProjectile(world, pos, pdir, { damage: bDef.damage, projectileSpeed: 220 }, eid);
+      }
+    }
+  }
 }
 
 export function spawnZombieTest(world, x, y, type = 'shambler') {

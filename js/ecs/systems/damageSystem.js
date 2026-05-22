@@ -4,7 +4,7 @@ import {
 } from '../components.js';
 import { emitBlood, emitExplosion } from '../../render/particles.js';
 import { getEnemyType } from '../../content/enemies.js';
-import { rollEnemyDrop } from '../../content/loot.js';
+import { rollEnemyDrop, rollBossDrop } from '../../content/loot.js';
 import { normalize } from '../../utils/math.js';
 
 export function damageSystem(game) {
@@ -87,8 +87,15 @@ export function damageSystem(game) {
         game.waveZombiesRemaining = Math.max(0, (game.waveZombiesRemaining || 1) - 1);
 
         emitBlood(game.particles, pos.x, pos.y, 0, -1);
-        spawnXPOrb(world, pos.x, pos.y, sv ? sv.points : 1);
-        handleEnemyDrops(world, eid, pos, ai, game);
+        if (sv && sv.isBoss) {
+          const drop = rollBossDrop();
+          spawnDrop(world, pos.x, pos.y, drop);
+          spawnXPOrb(world, pos.x, pos.y, 20);
+          game.camera.shake(15, 0.5);
+        } else {
+          spawnXPOrb(world, pos.x, pos.y, sv ? sv.points : 1);
+          handleEnemyDrops(world, eid, pos, ai, game);
+        }
         world.queueDestruction(eid);
       }
     }

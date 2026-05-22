@@ -4,11 +4,12 @@ import { Camera } from './render/camera.js';
 import { ParticleEmitter } from './render/particles.js';
 import {
   Position, Velocity, Rotation, Sprite, Health, AI,
-  Collider, InputReceiver, Weapon, PerkModifier, ScoreValue
+  Collider, InputReceiver, Weapon, PerkModifier, ScoreValue, BossState
 } from './ecs/components.js';
-import { playerSprite, zombieSprite } from './render/sprite.js';
+import { playerSprite, zombieSprite, bossSprite } from './render/sprite.js';
 import { getEnemyType } from './content/enemies.js';
 import { getRandomPerkChoices, applyPerk } from './content/perks.js';
+import { getBossForWave, getBossDef } from './content/bosses.js';
 import { getWeapon } from './content/weapons.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
@@ -99,10 +100,51 @@ export class Game {
   _startNextWave() {
     this.wave++;
     this.waveSubState = 'active';
-    this.waveTotal = 5 + this.wave * 3;
-    this.waveZombiesRemaining = this.waveTotal;
-    this.waveSpawned = 0;
     this.waveSpawnTimer = 0;
+    this.waveSpawned = 0;
+
+    const isBossWave = this.wave % 5 === 0;
+    if (isBossWave) {
+      this._spawnBoss();
+      this.waveTotal = 1;
+      this.waveZombiesRemaining = 1;
+    } else {
+      this.waveTotal = 5 + this.wave * 3;
+      this.waveZombiesRemaining = this.waveTotal;
+    }
+  }
+
+  _spawnBoss() {
+    const bossId = getBossForWave(this.wave);
+    const def = getBossDef(bossId);
+    const cycle = Math.floor(this.wave / 5);
+    const hp = Math.round(def.hp * (1 + cycle * 0.2));
+
+    const id = this.world.createEntity();
+    this.world.addComponent(id, 'Position', new Position(ARENA_WIDTH / 2, 60));
+    this.world.addComponent(id, 'Velocity', new Velocity());
+    this.world.addComponent(id, 'Rotation', new Rotation());
+    this.world.addComponent(id, 'Health', new Health(hp));
+    const spr = new Sprite(() => bossSprite(bossId), 32, 32);
+    spr.width = def.radius * 2.5;
+    spr.height = def.radius * 2.5;
+    this.world.addComponent(id, 'Sprite', spr);
+
+    const col = new Collider(def.radius, false);
+    col.knockbackFactor = def.knockbackResist;
+    this.world.addComponent(id, 'Collider', col);
+
+    const ai = new AI('boss', def.speed);
+    ai.attackDamage = def.damage;
+    ai.attackRange = def.attackRange;
+    ai.attackCooldown = def.attackCooldown;
+    ai.bossId = bossId;
+    this.world.addComponent(id, 'AI', ai);
+
+    const sv = new ScoreValue(def.score);
+    sv.isBoss = true;
+    this.world.addComponent(id, 'ScoreValue', sv);
+    this.world.addComponent(id, 'BossState', new BossState(bossId));
   }
 
   _updateWaves(dt) {
