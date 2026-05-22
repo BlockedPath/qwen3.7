@@ -19,6 +19,7 @@ import { aiSystem } from './ecs/systems/aiSystem.js';
 import { damageSystem } from './ecs/systems/damageSystem.js';
 import { pickupSystem } from './ecs/systems/pickupSystem.js';
 import { showGameOver } from './ui/leaderboard.js';
+import { drawHUD, drawPerkSelection } from './ui/hud.js';
 
 export const ARENA_WIDTH = 2000;
 export const ARENA_HEIGHT = 2000;
@@ -464,6 +465,13 @@ export class Game {
 
   render() {
     this.draw();
+    if (this.state === 'playing') {
+      drawHUD(this.ctx, this);
+    }
+    if (this.state === 'perkSelection') {
+      drawHUD(this.ctx, this);
+      drawPerkSelection(this.ctx, this);
+    }
     if (this.state === 'paused') {
       this.ctx.fillStyle = 'rgba(0,0,0,0.5)';
       this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
