@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Zombie Survival - Tests</title>
+</head>
+<body>
+  <pre id="output" style="font-family:monospace;padding:1em;white-space:pre-wrap"></pre>
+  <script type="module">
+    const origLog = console.log;
+    const origError = console.error;
+    const origGroup = console.group;
+    const origGroupEnd = console.groupEnd;
+    const output = document.getElementById('output');
+
+    function append(text) { output.textContent += text + '\n'; }
+
+    console.log = (...args) => { origLog(...args); append(args.join(' ')); };
+    console.error = (...args) => { origError(...args); append('FAIL: ' + args.join(' ')); };
+    console.group = (name) => { origGroup(name); append('▼ ' + name); };
+    console.groupEnd = () => { origGroupEnd(); };
+
+    await import('./js/utils/math.test.js');
+    const { summarize } = await import('./js/utils/test.js');
+    const ok = summarize();
+    append(ok ? '\nALL TESTS PASSED' : '\nSOME TESTS FAILED');
+    document.body.style.background = ok ? '#1a3a1a' : '#3a1a1a';
+    document.body.style.color = '#eee';
+  </script>
+</body>
+</html>
