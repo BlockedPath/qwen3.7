@@ -396,9 +396,6 @@ export class Game {
       }
 
       this._dashCooldown = Math.max(0, this._dashCooldown - dt);
-      this._updateWaves(dt);
-      this.world.update(dt);
-      this.particles.update(dt);
 
       if (this.playerId >= 0) {
         const pos = this.world.getComponent(this.playerId, 'Position');
@@ -407,6 +404,10 @@ export class Game {
         }
       }
       this.camera.update(dt);
+
+      this._updateWaves(dt);
+      this.world.update(dt);
+      this.particles.update(dt);
 
       if (this.playerId >= 0) {
         const perks = this.world.getComponent(this.playerId, 'PerkModifier');

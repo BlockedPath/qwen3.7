@@ -1,4 +1,5 @@
 import { Position, Pickup, Health, PerkModifier, Weapon, WeaponDrop } from '../components.js';
+import { getWeapon } from '../../content/weapons.js';
 import { playPickupSound } from '../../audio/audio.js';
 import { distance } from '../../utils/math.js';
 
@@ -55,11 +56,29 @@ function applyPickup(world, eid, pickup, game) {
     if (health) {
       health.hp = Math.min(health.maxHp, health.hp + 25);
     }
+  } else if (pickup.type === 'ammo') {
+    const weapon = world.getComponent(game.playerId, 'Weapon');
+    if (weapon && weapon.weaponId !== 'pistol' && weapon.magazine !== Infinity) {
+      const def = getWeapon(weapon.weaponId);
+      const needed = def.magSize - (weapon.magazine === Infinity ? 0 : weapon.magazine);
+      weapon.magazine = def.magSize;
+      weapon.reloading = false;
+      weapon.reloadTimer = 0;
+      if (needed > 0) playPickupSound();
+    }
   } else if (pickup.type === 'weapon') {
     const drop = world.getComponent(eid, 'WeaponDrop');
     if (!drop) return;
     const weaponId = drop.weaponId;
-    if (!game.weaponSlots.includes(weaponId)) {
+    if (game.weaponSlots.includes(weaponId)) {
+      const weapon = world.getComponent(game.playerId, 'Weapon');
+      if (weapon && weapon.weaponId !== 'pistol') {
+        const def = getWeapon(weapon.weaponId);
+        weapon.magazine = def.magSize;
+        weapon.reloading = false;
+        weapon.reloadTimer = 0;
+      }
+    } else {
       if (game.weaponSlots.length < 3) {
         game.weaponSlots.push(weaponId);
       } else {
