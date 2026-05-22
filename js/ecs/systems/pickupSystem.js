@@ -63,7 +63,6 @@ function checkLevelUp(game) {
     game.xp = (game.xp || 0) - xpForLevel;
     game.level++;
     game.state = 'perkSelection';
-    game._generatePerkChoices = game._generatePerkChoices || function() {};
     game._generatePerkChoices();
   }
 }

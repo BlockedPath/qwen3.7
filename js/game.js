@@ -8,6 +8,7 @@ import {
 } from './ecs/components.js';
 import { playerSprite, zombieSprite } from './render/sprite.js';
 import { getEnemyType } from './content/enemies.js';
+import { getRandomPerkChoices, applyPerk } from './content/perks.js';
 import { inputSystem } from './ecs/systems/inputSystem.js';
 import { movementSystem } from './ecs/systems/movementSystem.js';
 import { physicsSystem } from './ecs/systems/physicsSystem.js';
@@ -41,6 +42,10 @@ export class Game {
     this.waveSpawnTimer = 0;
     this.waveTransitionTimer = 0;
     this.waveSubState = 'transition';
+    this.level = 1;
+    this.xp = 0;
+    this.perkTiers = {};
+    this.perkChoices = [];
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -72,6 +77,10 @@ export class Game {
     this.waveZombiesRemaining = 0;
     this.waveSpawned = 0;
     this.waveTotal = 0;
+    this.level = 1;
+    this.xp = 0;
+    this.perkTiers = {};
+    this.perkChoices = [];
   }
 
   _startNextWave() {
@@ -183,6 +192,40 @@ export class Game {
     this.world.addComponent(e, 'Wall', { x, y, w, h });
   }
 
+  _generatePerkChoices() {
+    this.perkChoices = getRandomPerkChoices(this.perkTiers);
+    if (this.perkChoices.length === 0 && this.playerId >= 0) {
+      const health = this.world.getComponent(this.playerId, 'Health');
+      if (health) health.hp = Math.min(health.maxHp, health.hp + 25);
+      this.state = 'playing';
+    }
+  }
+
+  _selectPerk(index) {
+    const perk = this.perkChoices[index];
+    if (!perk) {
+      this.state = 'playing';
+      return;
+    }
+    const perks = this.world.getComponent(this.playerId, 'PerkModifier');
+    if (!perks) {
+      this.state = 'playing';
+      return;
+    }
+
+    applyPerk(perk.id, perks);
+    this.perkTiers[perk.id] = (this.perkTiers[perk.id] || 0) + 1;
+
+    if (perk.id === 'maxHealth') {
+      const health = this.world.getComponent(this.playerId, 'Health');
+      health.maxHp = 100 + perks.maxHpBonus;
+      health.hp = Math.min(health.maxHp, health.hp + 25);
+    }
+
+    this.perkChoices = [];
+    this.state = 'playing';
+  }
+
   _spawnPlayer() {
     const id = this.world.createEntity();
     this.playerId = id;
@@ -222,6 +265,20 @@ export class Game {
         }
       }
       this.camera.update(dt);
+
+      if (this.playerId >= 0) {
+        const perks = this.world.getComponent(this.playerId, 'PerkModifier');
+        const health = this.world.getComponent(this.playerId, 'Health');
+        if (perks && health && perks.regenPerSec > 0 && health.hp > 0) {
+          health.hp = Math.min(health.maxHp, health.hp + perks.regenPerSec * dt);
+        }
+      }
+    }
+
+    if (this.state === 'perkSelection') {
+      if (this.input.justPressed('Digit1')) this._selectPerk(0);
+      if (this.input.justPressed('Digit2')) this._selectPerk(1);
+      if (this.input.justPressed('Digit3')) this._selectPerk(2);
     }
 
     this.input.update();
